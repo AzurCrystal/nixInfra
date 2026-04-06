@@ -1,0 +1,75 @@
+{
+  lib,
+  stdenv,
+  bzip2,
+  callPackage,
+  rustPlatform,
+  fetchFromGitHub,
+  pkg-config,
+  xz,
+  zstd,
+  cargoTauriHelperDir,
+}:
+
+rustPlatform.buildRustPackage (finalAttrs: {
+  pname = "tauri";
+  version = "2.10.1";
+
+  src = fetchFromGitHub {
+    owner = "tauri-apps";
+    repo = "tauri";
+    tag = "tauri-cli-v${finalAttrs.version}";
+    hash = "sha256-9G5j6R2tR+AgM+dmgRkfAPYJyFRB7jQuwMZyBTIb9KA=";
+  };
+
+  cargoHash = "sha256-QYISf5R5pdTqerBk6+85CihLwWImFPqCZRZmlWkSmEM=";
+
+  nativeBuildInputs = lib.optionals (stdenv.hostPlatform.isDarwin || stdenv.hostPlatform.isLinux) [
+    pkg-config
+  ];
+
+  buildInputs =
+    lib.optionals (stdenv.hostPlatform.isDarwin || stdenv.hostPlatform.isLinux) [
+      bzip2
+      xz
+    ]
+    ++ lib.optionals stdenv.hostPlatform.isLinux [
+      zstd
+    ];
+
+  patches = [
+    "${cargoTauriHelperDir}/skip-icon-macos.patch"
+  ];
+
+  cargoBuildFlags = [
+    "--package"
+    "tauri-cli"
+  ];
+  cargoTestFlags = finalAttrs.cargoBuildFlags;
+
+  auditable = false;
+
+  env = lib.optionalAttrs stdenv.hostPlatform.isLinux {
+    ZSTD_SYS_USE_PKG_CONFIG = true;
+  };
+
+  doCheck = false;
+
+  passthru = {
+    hook = callPackage "${cargoTauriHelperDir}/hook.nix" {
+      cargo-tauri = finalAttrs.finalPackage;
+    };
+    gst-plugin = callPackage "${cargoTauriHelperDir}/gst-plugin.nix" { };
+  };
+
+  meta = {
+    description = "Build smaller, faster, and more secure desktop applications with a web frontend";
+    homepage = "https://tauri.app/";
+    changelog = "https://github.com/tauri-apps/tauri/releases/tag/tauri-cli-v${finalAttrs.version}";
+    license = with lib.licenses; [
+      asl20
+      mit
+    ];
+    mainProgram = "cargo-tauri";
+  };
+})

@@ -1,0 +1,63 @@
+global {
+    tproxy_port: 12345
+    tproxy_port_protect: true
+    pprof_port: 0
+    so_mark_from_dae: 0
+    log_level: info
+    disable_waiting_network: true
+    enable_local_tcp_fast_redirect: false
+    lan_interface: manager,main,work
+    wan_interface: ppp0
+    auto_config_kernel_parameter: true
+    tcp_check_url: 'http://cp.cloudflare.com,1.1.1.1,2606:4700:4700::1111'
+    tcp_check_http_method: HEAD
+    udp_check_dns: 'dns.google:53,8.8.8.8,2001:4860:4860::8888'
+    check_interval: 30s
+    check_tolerance: 50ms
+    dial_mode: domain++
+    allow_insecure: false
+    sniffing_timeout: 100ms
+    tls_implementation: utls
+    utls_imitate: chrome_auto
+    mptcp: false
+    bandwidth_max_tx: '50 mbps'
+    bandwidth_max_rx: '250 mbps'
+}
+
+subscription {
+  primary: '@DAE_SUBSCRIPTION@'
+}
+
+
+
+group {
+    proxy {
+      filter: name(keyword: "日本" )
+      policy: min_moving_avg
+    }
+    us {
+      filter: name(keyword: "美国" )
+      policy: min_moving_avg
+    }
+}
+
+routing {
+    pname(systemd-networkd) -> direct
+    dport(53) -> must_rules
+    pname(dig) -> direct(must)
+    !mac(@DAE_DIRECT_MACS@)-> direct
+    dip(1.1.1.1, 1.0.0.1) -> proxy
+    dip(45.90.28.0) -> proxy
+    domain(suffix:nextdns.io) -> proxy
+    domain(one.one.one.one) -> proxy
+    domain(suffix:nixos.org, suffix:cachix.org, suffix:attic.xuyh0120.win) -> us
+    domain(suffix:unity.com, suffix:unity3d.com, suffix:unityusercontent.com) -> us
+    dip(224.0.0.0/3, 'ff00::/8') -> direct(must)
+    dip(geoip:private) -> direct(must)
+    domain(geosite:cn,geosite:apple-cn,geosite:google-cn,geosite:tld-cn,geosite:category-games@cn) -> direct
+    # Dalamud
+    domain(suffix:ffxiv.wang) -> direct
+    dip(geoip:cn) -> direct
+    dip(@DAE_DIRECT_IP_SET@) -> direct
+    fallback: proxy
+}

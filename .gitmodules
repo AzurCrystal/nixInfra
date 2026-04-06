@@ -1,0 +1,4 @@
+[submodule "private"]
+	path = private
+	url = ssh://forgejo@git.azurcrystal.com/AzurCrystal/nixos-inventory.git
+	branch = main

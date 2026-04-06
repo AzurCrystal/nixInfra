@@ -1,0 +1,17 @@
+{
+    "mcpServers": {
+        "nixos": {
+            "type": "stdio",
+            "command": "nix",
+            "args": [
+                "run",
+                "github:utensils/mcp-nixos",
+                "--"
+            ]
+        },
+        "fetcher": {
+            "type": "sse",
+            "url": "http://localhost:3000/sse"
+        }
+    }
+}

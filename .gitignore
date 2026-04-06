@@ -1,0 +1,91 @@
+# Nix 相关
+result
+result-*
+.direnv
+.envrc
+shell.nix
+
+# Nix 构建产物
+*.drv
+*.check
+
+# Nix 缓存和临时文件
+/nix
+/nixos
+/tmp
+/var/tmp
+
+# 系统特定文件
+*.code-workspace
+
+# 日志文件
+*.log
+
+# 临时文件
+*~
+*.swp
+*.swo
+*#
+
+# 编辑器配置文件
+.vscode/
+.idea/
+*.sublime-*
+
+# 操作系统生成的文件
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# 备份文件
+*.bak
+*.backup
+*.old
+
+# 编译输出
+*.o
+*.so
+*.dylib
+*.dll
+
+# 包管理器文件
+node_modules/
+vendor/
+__pycache__/
+*.pyc
+
+# 环境变量文件
+.env
+.env.local
+.env.*.local
+
+# 密钥和敏感信息
+# *.pem
+# *.key
+# *.crt
+# *.p12
+# *.pfx
+# #secrets/
+# *.age
+
+# 数据库文件
+*.db
+*.sqlite
+*.sqlite3
+
+# 其他
+*.tmp
+*.temp
+.cache/
+.claude
+
+# BMAD
+_bmad/
+_bmad*/
+
+# Codex
+.agents/

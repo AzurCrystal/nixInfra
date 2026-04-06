@@ -1,0 +1,154 @@
+{
+  lib,
+  stdenv,
+  rustPlatform,
+  fetchFromGitHub,
+  bun2nix,
+  cargo-tauri,
+  jq,
+  pkg-config,
+  wrapGAppsHook4,
+  glib-networking,
+  libayatana-appindicator,
+  libsoup_3,
+  openssl,
+  webkitgtk_4_1,
+}:
+
+rustPlatform.buildRustPackage (finalAttrs: {
+  pname = "codexia";
+  version = "0.28.0";
+
+  src = fetchFromGitHub {
+    owner = "milisp";
+    repo = "codexia";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-J6XP9SeIpFgfNKfXyRZ3ZfRJo8kBJzjApj8aVH2OskU=";
+  };
+
+  cargoHash = "sha256-BWJZVaEE3MouHDKa3fWZA+UNbXqPv/BqnCwxprnqJDs=";
+  cargoRoot = "src-tauri";
+  buildAndTestSubdir = finalAttrs.cargoRoot;
+  # cargo-tauri.hook consumes shell-time cargoBuildFlags; using explicit
+  # --features here ensures codexia's desktop-only Tauri plugins are enabled.
+  cargoBuildFlags = [ "--features=desktop" ];
+
+  bunDeps = bun2nix.fetchBunDeps {
+    bunNix = ./bun.expr;
+  };
+
+  nativeBuildInputs = [
+    cargo-tauri.hook
+    bun2nix.hook
+    jq
+    pkg-config
+  ]
+  ++ lib.optionals stdenv.hostPlatform.isLinux [ wrapGAppsHook4 ];
+
+  buildInputs = [
+    openssl
+  ]
+  ++ lib.optionals stdenv.hostPlatform.isLinux [
+    glib-networking
+    libayatana-appindicator
+    libsoup_3
+    webkitgtk_4_1
+  ];
+
+  bunInstallFlags =
+    if stdenv.hostPlatform.isDarwin then
+      [
+        "--linker=hoisted"
+        "--backend=copyfile"
+      ]
+    else
+      [ "--linker=hoisted" ];
+
+  dontUseBunBuild = true;
+  dontUseBunCheck = true;
+  dontUseBunInstall = true;
+  doCheck = false;
+
+  tauriBundleType = "deb";
+
+  preFixup = lib.optionalString stdenv.hostPlatform.isLinux ''
+    # WebKitGTK on this Wayland stack can hit a protocol error in the dmabuf
+    # renderer path. Keep Wayland, but disable dmabuf by default.
+    gappsWrapperArgs+=(
+      --set-default WEBKIT_DISABLE_DMABUF_RENDERER 1
+    )
+  '';
+
+  postPatch = ''
+    # Nix packages should not self-update. Upstream registers the updater plugin
+    # unconditionally, so dropping only the config causes a runtime panic.
+    substituteInPlace src-tauri/src/lib.rs \
+      --replace-fail '.plugin(tauri_plugin_updater::Builder::new().build());' ';'
+    substituteInPlace src-tauri/src/lib.rs \
+      --replace-fail 'app.deep_link().register_all()?;' \
+      '// NixOS/Home Manager manage the URI handler declaratively.'
+
+    jq '
+      .permissions |= map(select(. != "updater:default"))
+    ' src-tauri/capabilities/desktop.json > src-tauri/capabilities/desktop.json.tmp
+    mv src-tauri/capabilities/desktop.json.tmp src-tauri/capabilities/desktop.json
+
+    jq '
+      del(.plugins.updater) |
+      .bundle.createUpdaterArtifacts = false
+    ' src-tauri/tauri.conf.json > src-tauri/tauri.conf.json.tmp
+    mv src-tauri/tauri.conf.json.tmp src-tauri/tauri.conf.json
+
+    # Upstream codexia defaults the UI session provider to "openai" and then
+    # always forwards that explicit override in thread/start. Leave the provider
+    # unset until the user chooses one so codex app-server can honor
+    # ~/.codex/config.toml (for example model_provider = "azur").
+    substituteInPlace src/stores/codex/useConfigStore.ts \
+      --replace-fail "  modelProvider: 'openai'," "  modelProvider: \"\" as 'openai' | 'ollama',"
+    substituteInPlace src/services/codexService.ts \
+      --replace-fail $'        model,\n        modelProvider,\n        cwd: threadCwd,' \
+                      $'        model: model || null,\n        modelProvider: modelProvider || null,\n        cwd: threadCwd,'
+    substituteInPlace src/services/codexService.ts \
+      --replace-fail $'        model,\n        modelProvider,\n        cwd: resolveThreadCwd(threadId),' \
+                      $'        model: model || null,\n        modelProvider: modelProvider || null,\n        cwd: resolveThreadCwd(threadId),'
+    substituteInPlace src/components/codex/selector/ModelReasonSelector.tsx \
+      --replace-fail "  const currentThreadId = useCodexStore((s) => s.currentThreadId);" \
+                      "  const currentThreadId = useCodexStore((s) => s.currentThreadId);
+  const selectedProvider = modelProvider === 'ollama' ? 'ollama' : 'openai';
+  const usingBackendDefault = !modelProvider;"
+    substituteInPlace src/components/codex/selector/ModelReasonSelector.tsx \
+      --replace-fail "  const activeProviderModel = modelProvider === 'openai' ? openaiModel : ollamaModel;" \
+                      "  const activeProviderModel = selectedProvider === 'openai' ? openaiModel : ollamaModel;"
+    substituteInPlace src/components/codex/selector/ModelReasonSelector.tsx \
+      --replace-fail "  const canSelectModel = modelProvider === 'openai' ? openAiModels.length > 0 : ollamaModels.length > 0;" \
+                      "  const canSelectModel = selectedProvider === 'openai' ? openAiModels.length > 0 : ollamaModels.length > 0;"
+    substituteInPlace src/components/codex/selector/ModelReasonSelector.tsx \
+      --replace-fail "  const canSelectReasoning = modelProvider === 'openai' ? openAiReasoningOptions.length > 0 : true;" \
+                      "  const canSelectReasoning = usingBackendDefault ? false : (selectedProvider === 'openai' ? openAiReasoningOptions.length > 0 : true);"
+    substituteInPlace src/components/codex/selector/ModelReasonSelector.tsx \
+      --replace-fail "              <span className=\"text-xs\">{activeProviderModel ?? 'No model'}</span>" \
+                      "              <span className=\"text-xs\">{activeProviderModel || (usingBackendDefault ? 'Configured default' : 'No model')}</span>"
+    substituteInPlace src/components/codex/selector/ModelReasonSelector.tsx \
+      --replace-fail "              value={modelProvider}" \
+                      "              value={selectedProvider}"
+    substituteInPlace src/components/codex/selector/ModelReasonSelector.tsx \
+      --replace-fail "            {modelProvider === 'openai'" \
+                      "            {selectedProvider === 'openai'"
+  ''
+  + lib.optionalString stdenv.hostPlatform.isLinux ''
+    # libappindicator-rs dlopens these names directly, so point it at the
+    # Nix store path instead of relying on the host linker cache.
+    appindicatorSysRs="$(find "$cargoDepsCopy" -path '*/libappindicator-sys-*/src/lib.rs' -print -quit)"
+    substituteInPlace "$appindicatorSysRs" \
+      --replace-fail "libayatana-appindicator3.so.1" "${libayatana-appindicator}/lib/libayatana-appindicator3.so.1"
+  '';
+
+  meta = {
+    description = "Desktop IDE and toolkit for Codex CLI and Claude Code";
+    homepage = "https://github.com/milisp/codexia";
+    changelog = "https://github.com/milisp/codexia/releases/tag/v${finalAttrs.version}";
+    license = lib.licenses.agpl3Only;
+    inherit (cargo-tauri.hook.meta) platforms;
+    mainProgram = "codexia";
+  };
+})
