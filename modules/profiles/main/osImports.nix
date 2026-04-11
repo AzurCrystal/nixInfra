@@ -5,6 +5,8 @@
       desktop
       nvidia
       ai
+      gsd
+      kicad
       factorio
       minecraft
     ];

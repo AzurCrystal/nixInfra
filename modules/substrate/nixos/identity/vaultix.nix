@@ -24,7 +24,8 @@
 
   flake.vaultix = {
     #FIXME  add flake meta
-    nodes = inputs.self.nixosConfigurations;
+    # WSL hosts intentionally stay off the normal vaultix-enabled substrate path.
+    nodes = builtins.removeAttrs inputs.self.nixosConfigurations [ "wsl-main" ];
     identity = ../../../../private/secrets/age-yubikey-identity-72a7b2a1.txt;
     cache = "./private/secrets/cache";
   };

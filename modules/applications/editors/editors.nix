@@ -1,12 +1,10 @@
 { inputs, ... }:
 {
   flake.modules.nixos.editors.imports = with inputs.self.modules.nixos; [
-    cursor
-    emacs
+    vscode
   ];
 
   flake.modules.homeManager.editors.imports = with inputs.self.modules.homeManager; [
     editorCommon
-    emacs
   ];
 }

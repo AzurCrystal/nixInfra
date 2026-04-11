@@ -1,6 +1,6 @@
 {
   flake.modules.nixos.gh =
-    { pkgs, config, ... }:
+    { config, pkgs, ... }:
     let
       userName = config.local.identity.username;
     in
@@ -9,14 +9,8 @@
         pkgs.gh
       ];
 
-      preservation.preserveAt = {
-        "/nix/persistence" = {
-          users.${userName} = {
-            directories = [
-              ".config/gh"
-            ];
-          };
-        };
-      };
+      preservation.preserveAt."/nix/persistence".users.${userName}.files = [
+        ".config/gh/hosts.yml"
+      ];
     };
 }

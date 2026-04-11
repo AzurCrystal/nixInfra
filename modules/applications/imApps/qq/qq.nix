@@ -12,15 +12,68 @@ let
         inherit pkgs;
       };
 
+      qqBundledSharpLib =
+        pkgs.qq.overrideAttrs
+          (
+            old:
+            let
+              gccLibPath = pkgs.lib.makeLibraryPath [
+                pkgs.stdenv.cc.cc
+              ];
+              glibLibPath = pkgs.lib.makeLibraryPath [
+                pkgs.glib
+              ];
+              wrapperRuntimePath = pkgs.lib.makeLibraryPath [
+                pkgs.glib
+                pkgs.libx11
+                pkgs.libxext
+                pkgs.libuuid
+                pkgs.stdenv.cc.cc
+              ];
+            in
+            {
+              nativeBuildInputs = old.nativeBuildInputs ++ [ pkgs.patchelf ];
+
+              installPhase = pkgs.lib.replaceStrings
+                [
+                  ''
+                    # Remove bundled libraries
+                    rm -r $out/opt/QQ/resources/app/sharp-lib
+
+                  ''
+                ]
+                [ "" ]
+                old.installPhase;
+
+              postFixup = (old.postFixup or "") + ''
+                sharp_node="$out/opt/QQ/resources/app/sharp-linux-x64.node"
+                wrapper_node="$out/opt/QQ/resources/app/wrapper.node"
+
+                chmod u+w "$sharp_node" "$wrapper_node"
+
+                # Keep QQ's bundled sharp/libvips shim. The nixpkgs package
+                # normally rewrites these modules onto system libvips, but that
+                # currently crashes image copy/paste paths under Linux QQ NT.
+                ${pkgs.patchelf}/bin/patchelf \
+                  --set-rpath '$ORIGIN/sharp-lib:${glibLibPath}:${gccLibPath}' \
+                  "$sharp_node"
+
+                ${pkgs.patchelf}/bin/patchelf \
+                  --set-rpath '$ORIGIN:$ORIGIN/sharp-lib:$ORIGIN/../..:${wrapperRuntimePath}' \
+                  "$wrapper_node"
+              '';
+            }
+          );
+
       qqNoHotUpdate =
-        pkgs.runCommandLocal "qq-no-hotupdate-${pkgs.qq.version}" { } ''
+        pkgs.runCommandLocal "qq-no-hotupdate-${qqBundledSharpLib.version}" { } ''
           mkdir -p "$out"
-          cp -a ${pkgs.qq}/. "$out/"
+          cp -a ${qqBundledSharpLib}/. "$out/"
           chmod -R u+w "$out"
 
           if [ -f "$out/share/applications/qq.desktop" ]; then
             substituteInPlace "$out/share/applications/qq.desktop" \
-              --replace-fail "${pkgs.qq}/bin/qq %U" "$out/bin/qq %U"
+              --replace-fail "${qqBundledSharpLib}/bin/qq %U" "$out/bin/qq %U"
           fi
 
           tmp="$out/bin/qq.patched"
@@ -51,6 +104,8 @@ EOF
           done < "$out/bin/qq"
 
           mv "$tmp" "$out/bin/qq"
+          substituteInPlace "$out/bin/qq" \
+            --replace-fail "${qqBundledSharpLib}/opt/QQ/qq" "$out/opt/QQ/qq"
           chmod +x "$out/bin/qq"
         '';
     in
@@ -67,10 +122,11 @@ EOF
             network = true;
             shareIpc = true; # 允许共享 IPC，GPU 需要
 
-            # pkgs.qq 会在检测到这两个变量时追加 Electron Wayland IME 参数。
+            # Keep QQ on the X11/XWayland path for now. Native Wayland still
+            # crashes in wrapper.node during image clipboard handling.
             env = {
-              NIXOS_OZONE_WL = "1";
-              WAYLAND_DISPLAY = sloth.envOr "WAYLAND_DISPLAY" "wayland-0";
+              DISPLAY = sloth.envOr "DISPLAY" ":0";
+              XAUTHORITY = sloth.envOr "XAUTHORITY" (sloth.concat' sloth.homeDir "/.Xauthority");
             };
 
             bind.rw = [
@@ -84,11 +140,28 @@ EOF
                 (sloth.concat' sloth.homeDir "/.config/user-dirs.dirs")
                 (sloth.concat' sloth.homeDir "/.config/user-dirs.dirs")
               ]
+              [
+                (sloth.concat' sloth.homeDir "/.config/gtk-3.0/settings.ini")
+                (sloth.concat' sloth.homeDir "/.config/gtk-3.0/settings.ini")
+              ]
+              [
+                (sloth.concat' sloth.homeDir "/.gtkrc-2.0")
+                (sloth.concat' sloth.homeDir "/.gtkrc-2.0")
+              ]
+              [
+                (sloth.concat' sloth.homeDir "/.config/fontconfig")
+                (sloth.concat' sloth.homeDir "/.config/fontconfig")
+              ]
               "/etc/fonts"
               "/run/dbus/system_bus_socket"
+              "/tmp/.X11-unix"
               [
                 (sloth.concat' sloth.runtimeDir "/doc")
                 (sloth.concat' sloth.runtimeDir "/doc")
+              ]
+              [
+                (sloth.envOr "XAUTHORITY" (sloth.concat' sloth.homeDir "/.Xauthority"))
+                (sloth.envOr "XAUTHORITY" (sloth.concat' sloth.homeDir "/.Xauthority"))
               ]
               # 绑定 xdg-open 到 /usr/bin/xdg-open 供 QQ 调用
               # QQ 实际通过 PATH 查找裸命令 xdg-open，而不是固定调用 /usr/bin/xdg-open。
@@ -99,8 +172,6 @@ EOF
             ];
 
             sockets = {
-              wayland = true;
-              x11 = true;
               pipewire = true;
             };
           };
@@ -154,6 +225,31 @@ in
 
       preservation.preserveAt."/nix/persistence".users.${userName} = {
         directories = [ ".config/QQ" ];
+      };
+    };
+
+  flake.modules.homeManager.qq =
+    { pkgs, lib, ... }:
+    let
+      wlX11Clipsync = inputs.self.packages.${pkgs.stdenv.hostPlatform.system}."wl-x11-clipsync";
+    in
+    {
+      home.packages = [ wlX11Clipsync ];
+
+      systemd.user.services.wl-x11-clipsync = {
+        Unit = {
+          Description = "Sync Wayland and X11 clipboards for native-Wayland QQ";
+          PartOf = [ "graphical-session.target" ];
+          After = [ "graphical-session-pre.target" ];
+        };
+
+        Service = {
+          ExecStart = lib.getExe wlX11Clipsync;
+          Restart = "always";
+          RestartSec = 1;
+        };
+
+        Install.WantedBy = [ "graphical-session.target" ];
       };
     };
 }

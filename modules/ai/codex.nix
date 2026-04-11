@@ -20,14 +20,14 @@
         inputs.codex-cli-nix.packages.${pkgs.stdenv.hostPlatform.system}.default
       ];
 
-  preservation.preserveAt = {
-    "/nix/persistence" = {
-      users.${userName} = {
-        directories = [
-          ".codex"
-        ];
+      preservation.preserveAt = {
+        "/nix/persistence" = {
+          users.${userName} = {
+            directories = [
+              ".codex"
+            ];
+          };
+        };
       };
-    };
-  };
     };
 }

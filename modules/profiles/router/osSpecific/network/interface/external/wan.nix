@@ -3,11 +3,6 @@
   flake.modules.nixos.router =
     { config, ... }:
     {
-      boot.kernel.sysctl = {
-        "net.ipv6.conf.wan.accept_ra" = 2;
-        "net.ipv6.conf.wan.autoconf" = 1;
-      };
-
       systemd.network = {
         netdevs."20-wan" = {
           netdevConfig = {

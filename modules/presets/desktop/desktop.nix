@@ -15,7 +15,7 @@
 
           chaotic
 
-          plasma
+          hyprland
           # plymouth
 
           audio
@@ -26,8 +26,10 @@
           onedrive
           spotifyd
           fonts
+          theme
 
           xdg
+          keyring
           pgp
           docker
           zsh
@@ -62,13 +64,14 @@
           base
           xdg
 
-          plasma
+          hyprland
           editors
           im
           applications
           browsers
           onedrive
           spotifyd
+          theme
           direnv
 
           zsh

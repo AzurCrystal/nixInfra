@@ -9,7 +9,6 @@
     }:
     let
       userName = config.local.identity.username;
-      system = pkgs.stdenv.hostPlatform.system;
     in
     {
       system.stateVersion = "23.11";
@@ -41,7 +40,7 @@
           claude-code-bun
         ]
         ++ [
-          inputs.codex-cli-nix.packages.${system}.default
+          inputs.codex-cli-nix.packages.${pkgs.stdenv.hostPlatform.system}.default
         ];
 
       programs.nix-ld.enable = true;

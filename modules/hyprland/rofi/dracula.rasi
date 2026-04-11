@@ -1,0 +1,141 @@
+* {
+    drac-bgd: #282a36;
+    drac-cur: #44475a;
+    drac-fgd: #f8f8f2;
+    drac-cmt: #6272a4;
+    drac-cya: #8be9fd;
+    drac-grn: #50fa7b;
+    drac-ora: #ffb86c;
+    drac-pnk: #ff79c6;
+    drac-pur: #bd93f9;
+    drac-red: #ff5555;
+    drac-yel: #f1fa8c;
+
+    background-color: transparent;
+    text-color: @drac-fgd;
+}
+
+window {
+    location: center;
+    anchor: center;
+    fullscreen: false;
+    width: 860px;
+    border: 2px;
+    border-radius: 16px;
+    border-color: @drac-pur;
+    background-color: @drac-bgd;
+}
+
+mainbox {
+    spacing: 18px;
+    padding: 24px;
+    background-color: transparent;
+    children: [ "inputbar", "listview", "mode-switcher" ];
+}
+
+inputbar {
+    spacing: 12px;
+    padding: 14px 18px;
+    border: 0px;
+    border-radius: 12px;
+    background-color: @drac-cur;
+    text-color: @drac-fgd;
+    children: [ "prompt", "entry" ];
+}
+
+prompt {
+    padding: 0px;
+    background-color: transparent;
+    text-color: @drac-pnk;
+}
+
+entry {
+    padding: 0px;
+    background-color: transparent;
+    text-color: @drac-fgd;
+    placeholder: "Search applications, commands, files, and windows";
+    placeholder-color: @drac-cmt;
+}
+
+listview {
+    lines: 8;
+    columns: 1;
+    cycle: true;
+    dynamic: true;
+    fixed-height: true;
+    fixed-columns: true;
+    spacing: 10px;
+    padding: 0px;
+    border: 0px;
+    background-color: transparent;
+    scrollbar: true;
+}
+
+scrollbar {
+    width: 6px;
+    handle-width: 6px;
+    padding: 0px;
+    border: 0px;
+    border-radius: 999px;
+    background-color: @drac-cur;
+    handle-color: @drac-pur;
+}
+
+element {
+    spacing: 12px;
+    padding: 12px 14px;
+    border: 0px;
+    border-radius: 12px;
+    background-color: transparent;
+    text-color: @drac-fgd;
+}
+
+element normal.normal {
+    background-color: transparent;
+    text-color: @drac-fgd;
+}
+
+element selected.normal {
+    background-color: @drac-pur;
+    text-color: @drac-bgd;
+}
+
+element selected.active {
+    background-color: @drac-cya;
+    text-color: @drac-bgd;
+}
+
+element selected.urgent {
+    background-color: @drac-red;
+    text-color: @drac-bgd;
+}
+
+element-icon {
+    size: 1.15em;
+    background-color: transparent;
+    text-color: inherit;
+}
+
+element-text {
+    background-color: transparent;
+    text-color: inherit;
+    vertical-align: 0.5;
+}
+
+mode-switcher {
+    spacing: 10px;
+    background-color: transparent;
+}
+
+button {
+    padding: 10px 14px;
+    border: 0px;
+    border-radius: 10px;
+    background-color: @drac-cur;
+    text-color: @drac-cya;
+}
+
+button selected {
+    background-color: @drac-pnk;
+    text-color: @drac-bgd;
+}

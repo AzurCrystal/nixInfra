@@ -1,14 +1,5 @@
-{ inputs, ... }:
+{ ... }:
 {
-  flake-file.inputs = {
-    emacs-overlay = {
-      url = "github:nix-community/emacs-overlay";
-      inputs = {
-        nixpkgs.follows = "nixpkgs";
-      };
-    };
-  };
-
   flake.modules.nixos.emacs =
     { lib, config, ... }:
     let
@@ -17,19 +8,11 @@
     {
       environment.variables.VISUAL = lib.mkDefault "emacsclient -c";
 
-      nixpkgs.overlays = [
-        (import inputs.emacs-overlay)
-      ];
-
       preservation.preserveAt = {
         "/nix/persistence" = {
           users.${userName} = {
             directories = [
               ".emacs.d"
-            ];
-            #TODO Manage with nix
-            files = [
-              ".spacemacs"
             ];
           };
         };

@@ -1,27 +1,30 @@
 {
   flake.modules.homeManager.vterm =
-    { ... }:
+    { osConfig, ... }:
+    let
+      fixedWidthFont = osConfig.local.theme.fonts.fixedWidth;
+    in
     {
       programs.alacritty = {
         enable = true;
-        theme = "one_dark";
+        theme = "dracula";
         settings = {
           font = {
             size = 12;
             normal = {
-              family = "Mono";
+              family = fixedWidthFont.family;
               style = "Regular";
             };
             bold = {
-              family = "Mono";
+              family = fixedWidthFont.family;
               style = "Bold";
             };
             italic = {
-              family = "Mono";
+              family = fixedWidthFont.family;
               style = "Italic";
             };
             bold_italic = {
-              family = "Mono";
+              family = fixedWidthFont.family;
               style = "Bold Italic";
             };
           };

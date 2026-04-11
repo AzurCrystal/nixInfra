@@ -18,6 +18,12 @@
       hasNodeHomeModule = builtins.hasAttr nodeName inputs.self.modules.homeManager;
       nodeHomeModule =
         if hasNodeHomeModule then inputs.self.modules.homeManager.${nodeName} else { };
+      hasInventoryHomeModule =
+        inputs ? inventory
+        && inputs.inventory ? homeManagerModules
+        && inputs.inventory.homeManagerModules ? default;
+      inventoryHomeModule =
+        if hasInventoryHomeModule then inputs.inventory.homeManagerModules.default else { };
     in
     {
       assertions = [
@@ -34,9 +40,11 @@
       home-manager = {
         useGlobalPkgs = true;
         useUserPackages = true;
+        backupFileExtension = "hm-backup";
         users.${identity.username}.imports = with inputs.self.modules; [
           homeManager.core
           nodeHomeModule
+          inventoryHomeModule
         ];
       };
     };

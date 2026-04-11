@@ -1,3 +1,4 @@
+{ inputs, ... }:
 {
   flake.modules.nixos.im =
     { config, ... }:
@@ -10,11 +11,20 @@
     {
       preservation.preserveAt."/nix/persistence" = {
         users.${userName}.directories = [
+          # Keep runtime state locally persistent while shared data comes from
+          # the packaged upstream source and fixed overrides can live in private HM.
           ".local/share/fcitx5/rime"
         ];
       };
+
       systemd.tmpfiles.settings.preservation = {
         "${fcitxShareDir}".d = {
+          user = userName;
+          group = groupName;
+          mode = "0755";
+        };
+
+        "${fcitxShareDir}/rime".d = {
           user = userName;
           group = groupName;
           mode = "0755";
@@ -24,7 +34,13 @@
 
   flake.modules.homeManager.im =
     { pkgs, ... }:
-
+    let
+      system = pkgs.stdenv.hostPlatform.system;
+      rimeIceData = inputs.self.packages.${system}.rime-ice;
+      rimeAddon = pkgs.fcitx5-rime.override {
+        rimeDataPkgs = [ rimeIceData ];
+      };
+    in
     {
       i18n.inputMethod = {
         enable = true;
@@ -35,7 +51,7 @@
             #kdePackages.fcitx5-qt
             fcitx5-gtk
             fcitx5-lua
-            fcitx5-rime
+            rimeAddon
           ];
           settings = {
             inputMethod = {

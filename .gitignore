@@ -89,3 +89,6 @@ _bmad*/
 
 # Codex
 .agents/
+
+# GSD
+.gsd/

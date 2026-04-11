@@ -16,6 +16,9 @@ in
         networkConfig = {
           DHCP = "ipv6";
           KeepConfiguration = "static";
+          # With IPv6 forwarding enabled, networkd otherwise suppresses RA on
+          # managed uplinks and the DHCPv6-PD client never starts on ppp0.
+          IPv6AcceptRA = true;
         };
         dhcpV6Config = {
           UseDNS = false;
@@ -23,6 +26,9 @@ in
           UseDomains = false;
           UseAddress = false;
           UseDelegatedPrefix = true;
+          # The upstream RA is present on ppp0, but networkd still fails to
+          # start DHCPv6-PD opportunistically. Solicit proactively instead.
+          WithoutRA = "solicit";
         };
         ipv6AcceptRAConfig = {
           DHCPv6Client = "always";
